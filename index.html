@@ -925,8 +925,16 @@ function bkpDone(){S.settings.lastBackup=today();delete S.settings.bkpSnooze;sav
 function bkpShare(){
   var name='backup-moedo-'+today()+'.json',data=bkpData();
   try{
-    var f=new File([data],name,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Backup Moedo'}).then(bkpDone).catch(function(e){if(e&&e.name==='AbortError')return;offerFile(name,data,bkpDone)});return}
+    if(navigator.share&&navigator.canShare){
+      var tipos=['text/plain','application/json'];
+      for(var k=0;k<tipos.length;k++){
+        var f=new File([data],name,{type:tipos[k]});
+        if(navigator.canShare({files:[f]})){
+          navigator.share({files:[f],title:'Backup Moedo'}).then(bkpDone).catch(function(e){if(e&&e.name==='AbortError')return;offerFile(name,data,bkpDone)});
+          return;
+        }
+      }
+    }
   }catch(e){}
   offerFile(name,data,bkpDone);
 }
