@@ -793,8 +793,8 @@ function vMore(){
   +'<h2>Contas e disponibilidades</h2><div class="card">'+S.accounts.map(function(a){return '<div class="item" data-act="accedit" data-id="'+a.id+'"><div class="dot">🏦</div><div class="main"><b>'+esc(a.name)+(a.active?'':' (inativa)')+'</b><small>'+esc(a.kind)+(isSaved(a)?' · dinheiro guardado':'')+'</small></div><div class="amt">'+fmtMoney(balance(a))+'</div></div>'}).join('')+'<div class="acts"><button class="btn" data-act="accnew">+ Nova conta</button></div></div>'
   +'<h2>Categorias</h2><div class="card">'+['d','r'].map(function(ty){return '<b>'+TN[ty]+'s</b>'+S.cats.filter(function(c){return c.type===ty}).map(function(c){return '<div class="item" data-act="catedit" data-id="'+c.id+'"><div class="main"><b>'+esc(c.name)+(c.active?'':' (desativada)')+'</b><small>'+c.subs.filter(function(s){return s.active}).map(function(s){return esc(s.name)}).join(', ')+'</small></div><span class="mut">›</span></div>'}).join('')}).join('<div style="height:10px"></div>')+'<div class="acts"><button class="btn" data-act="catnew">+ Nova categoria</button></div></div>'
   +'<h2>Importar</h2><div class="card"><div class="item" data-act="imp"><div class="dot">📥</div><div class="main"><b>Importar extrato</b><small>PDF, OFX ou CSV do seu banco · entra como pendente, depois da sua revisão</small></div><span class="mut">›</span></div></div>'
-  +'<h2>Dados e backup</h2><div class="card"><div class="hint" style="margin:0 0 8px">'+(S.settings.lastBackup?'Último backup: '+fmtDate(S.settings.lastBackup):'Nenhum backup feito ainda.')+'</div><div class="acts"><button class="btn" data-act="csv" data-v="tudo">Exportar CSV</button><button class="btn" data-act="bkp">Backup (arquivo)</button></div><div class="acts"><button class="btn pri" data-act="bkpshare">Compartilhar backup</button></div><label class="btn" style="display:block;margin-top:8px;text-align:center">Restaurar backup<input type="file" id="restore" accept=".json,application/json" style="display:none"></label><div class="hint">Seus dados ficam salvos neste aparelho, neste navegador. Nada é enviado a servidores nem usado para publicidade. Faça backup com frequência: limpar os dados do navegador apaga tudo.</div><div class="acts"><button class="btn dng" data-act="wipe">Apagar todos os dados</button></div></div>'
-  +'<p class="hint" style="text-align:center">Moedo</p>';
+  +'<h2>Dados e backup</h2><div class="card"><div class="hint" style="margin:0 0 8px">'+(S.settings.lastBackup?'Último backup: '+fmtDate(S.settings.lastBackup):'Nenhum backup feito ainda.')+'</div><div class="acts"><button class="btn" data-act="csv" data-v="tudo">Exportar CSV</button><button class="btn" data-act="bkp">Backup (arquivo)</button></div><div class="acts"><button class="btn pri" data-act="bkpshare">Compartilhar backup</button></div><label class="btn" style="display:block;margin-top:8px;text-align:center">Restaurar backup<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" style="display:none"></label><div class="hint">Seus dados ficam salvos neste aparelho, neste navegador. Nada é enviado a servidores nem usado para publicidade. Faça backup com frequência: limpar os dados do navegador apaga tudo.</div><div class="acts"><button class="btn dng" data-act="wipe">Apagar todos os dados</button></div></div>'
+  +'<p class="hint" style="text-align:center">Moedo · versão '+APP_VER+(window.__moedoPwa?' (app instalado)':'')+'</p>';
 }
 
 /* ---------- formulário de lançamento ---------- */
@@ -916,6 +916,7 @@ function offerFile(name,data,cb){
 function showCopy(name,data){
   sheet('<h3>'+esc(name)+'<button class="btn sm" data-act="close">✕</button></h3><div class="hint">Não foi possível baixar o arquivo neste ambiente. Copie o texto abaixo e cole em um arquivo.</div><textarea id="cpy" readonly>'+esc(data)+'</textarea><div class="acts"><button class="btn pri" data-act="cpy">Copiar</button></div>');
 }
+var APP_VER='3';
 var dl=null;
 function standalone(){try{return !!window.__moedoPwa}catch(e){return false}}
 function bkpDays(){var d=S.settings.lastBackup;if(!d)return null;return Math.floor((new Date(today()+'T12:00:00')-new Date(d+'T12:00:00'))/86400000)}
@@ -924,18 +925,21 @@ function bkpData(){var prev=S.settings.lastBackup;S.settings.lastBackup=today();
 function bkpDone(){S.settings.lastBackup=today();delete S.settings.bkpSnooze;save();render()}
 function bkpShare(){
   var name='backup-moedo-'+today()+'.json',data=bkpData();
+  var tent=[[name,'text/plain'],[name,'application/json'],[name.replace('.json','.txt'),'text/plain']];
+  var why='sem suporte';
   try{
     if(navigator.share&&navigator.canShare){
-      var tipos=['text/plain','application/json'];
-      for(var k=0;k<tipos.length;k++){
-        var f=new File([data],name,{type:tipos[k]});
+      for(var k=0;k<tent.length;k++){
+        var f=new File([data],tent[k][0],{type:tent[k][1]});
         if(navigator.canShare({files:[f]})){
-          navigator.share({files:[f],title:'Backup Moedo'}).then(bkpDone).catch(function(e){if(e&&e.name==='AbortError')return;offerFile(name,data,bkpDone)});
+          navigator.share({files:[f],title:'Backup Moedo'}).then(bkpDone).catch(function(e){if(e&&e.name==='AbortError')return;toast('Compartilhar falhou ('+(e&&e.name||'erro')+'). Baixando o arquivo.');offerFile(name,data,bkpDone)});
           return;
         }
       }
-    }
-  }catch(e){}
+      why='o celular não aceita compartilhar este arquivo';
+    }else why=navigator.share?'sem canShare':'sem navigator.share';
+  }catch(e){why='erro: '+(e&&e.name||e)}
+  toast('Compartilhar indisponível ('+why+'). Baixando o arquivo.');
   offerFile(name,data,bkpDone);
 }
 
